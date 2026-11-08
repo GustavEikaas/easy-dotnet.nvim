@@ -9,6 +9,28 @@ local function is_initialized()
   return ok and state.initialized == true
 end
 
+-- neotest only re-reads positions on its own triggers, so replay its BufWritePost for files whose tests were re-id'd.
+local stale_files = {}
+local refresh_timer = vim.uv.new_timer()
+
+local function refresh_stale_files()
+  local files = vim.tbl_keys(stale_files)
+  stale_files = {}
+  for _, file in ipairs(files) do
+    pcall(vim.api.nvim_exec_autocmds, "BufWritePost", { group = "neotest.Client", pattern = file })
+  end
+end
+
+local function mark_stale(file)
+  stale_files[file] = true
+  refresh_timer:start(100, 0, vim.schedule_wrap(refresh_stale_files))
+end
+
+-- The server registers a discovery's whole tree before it sends any removeTest, so the refresh sees the replacements.
+require("easy-dotnet.neotest.events").subscribe("removeTest", function(node)
+  if node.filePath then mark_stale(node.filePath) end
+end)
+
 -- Shared future: first caller triggers init, all concurrent callers suspend on the
 -- same future and resume together once the server finishes initialization.
 -- neotest always calls is_test_file / discover_positions inside nio coroutines,
@@ -127,56 +149,35 @@ function M.discover_positions(file_path)
   return Tree.from_list(file_root, function(pos) return pos.id end)
 end
 
+--- "dir" and "file" positions exist only in neotest, so they expand to their top-most namespace/test ids.
+---@param tree neotest.Tree
+---@return string[]
+local function collect_node_ids(tree)
+  local pos = tree:data()
+  if pos.type == "namespace" or pos.type == "test" then return { pos.id } end
+
+  local ids = {}
+  for _, child in ipairs(tree:children()) do
+    vim.list_extend(ids, collect_node_ids(child))
+  end
+  return ids
+end
+
 ---@param args neotest.RunArgs
 ---@return neotest.RunSpec|nil
 function M.build_spec(args)
-  local root = args.tree:data()
+  local node_ids = collect_node_ids(args.tree)
+  if #node_ids == 0 then return nil end
 
   local result_ids = {}
   for _, pos in args.tree:iter() do
     if pos.type == "test" then table.insert(result_ids, pos.id) end
   end
 
-  if #result_ids == 0 then result_ids = { root.id } end
-
-  local node_id = root.id
-  local first_child = args.tree:children()[1]
-
-  if root.type == "file" then
-    node_id = first_child and first_child:data().id or root.id
-  elseif root.type == "dir" then
-    local state = require("easy-dotnet.test-runner.state")
-    local dir = vim.fn.resolve(root.id)
-    local has_matching_node = false
-
-    for _, node in pairs(state.nodes) do
-      if node.type and node.type.type == "Project" and node.filePath then
-        if vim.fn.resolve(vim.fn.fnamemodify(node.filePath, ":h")) == dir then
-          node_id = node.id
-          has_matching_node = true
-          break
-        end
-      end
-
-      -- for typical folders neotest just assigns folder path so we need to determine
-      -- proper node id that does exist on server side  based on it
-      if node.type and node.type.type == "Namespace" and node.displayName == root.name then
-        local doesChildBelongToFolder = first_child:data().path:find(root.path, 1, true) ~= nil
-        if doesChildBelongToFolder then
-          node_id = node.id
-          has_matching_node = true
-        end
-      end
-    end
-
-    -- folder has no matching node on server side, returning nil makes neotest run its children separately
-    if not has_matching_node then return nil end
-  end
-
   return {
     command = {},
     context = {
-      node_id = node_id,
+      node_ids = node_ids,
       result_ids = result_ids,
       debug = args.strategy == "dap",
     },

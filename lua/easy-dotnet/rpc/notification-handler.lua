@@ -110,9 +110,15 @@ M.handler = function(client, method, params)
       local buffer = require("easy-dotnet.test-runner.buffer")
       if not params or not params.id then return end
       vim.schedule(function()
-        local node = state.nodes[params.id]
-        state.remove(params.id)
-        if node and node.filePath then buffer.apply_signs(node.filePath) end
+        local events = require("easy-dotnet.neotest.events")
+        local files = {}
+        for _, node in ipairs(state.remove(params.id)) do
+          if node.filePath then files[node.filePath] = true end
+          events.emit("removeTest", node)
+        end
+        for file in pairs(files) do
+          buffer.apply_signs(file)
+        end
         render.schedule_refresh()
       end)
     elseif method == "updateStatus" then
@@ -138,6 +144,7 @@ M.handler = function(client, method, params)
       vim.schedule(function()
         state.update_runner_status(params)
         render.schedule_refresh()
+        require("easy-dotnet.neotest.events").emit("runnerStatus", params)
       end)
     elseif method == "updateStatusBatch" then
       local state = require("easy-dotnet.test-runner.state")

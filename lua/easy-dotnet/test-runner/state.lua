@@ -149,12 +149,15 @@ end
 
 --- Remove a node and all of its descendants from the state.
 ---@param id string
+---@return easy-dotnet.TestRunner.Node[] removed
 function M.remove(id)
+  local removed = {}
   local stack = { id }
   while #stack > 0 do
     local current = table.remove(stack)
     local node = M.nodes[current]
     if node then
+      table.insert(removed, node)
       unindex_node(node)
       M.nodes[current] = nil
       for child_id in pairs(children_index[current] or {}) do
@@ -164,6 +167,7 @@ function M.remove(id)
       sorted_children[current] = nil
     end
   end
+  return removed
 end
 
 --- Update cached status for a node. nil status = reset to idle.
