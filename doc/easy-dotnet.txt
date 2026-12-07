@@ -1,5 +1,5 @@
 *easy-dotnet.txt*                                   .NET development in Neovim
-                         For Neovim >= 0.11.0    Last change: 2026 November 09
+                         For Neovim >= 0.11.0    Last change: 2026 December 07
 
 ==============================================================================
 Table of Contents                              *easy-dotnet-table-of-contents*
