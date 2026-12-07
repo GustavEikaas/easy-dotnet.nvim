@@ -147,22 +147,24 @@ local function auto_register_dap(merged_opts)
     local success, dap = pcall(require, "dap")
     if not success then return end
 
-    local debugger_conf = dap.configurations["cs"] or {}
+    for _, lang in ipairs({ "cs", "fsharp" }) do
+      local debugger_conf = dap.configurations[lang] or {}
 
-    vim.list_extend(debugger_conf, {
-      {
-        type = constants.debug_adapter_name,
-        name = constants.debug_adapter_name,
-        request = "attach",
-        port = function()
-          vim.schedule(function() vim.cmd("Dotnet debug profile") end)
-          return dap.ABORT
-        end,
-        console = merged_opts.debugger.console,
-      },
-    })
+      vim.list_extend(debugger_conf, {
+        {
+          type = constants.debug_adapter_name,
+          name = constants.debug_adapter_name,
+          request = "attach",
+          port = function()
+            vim.schedule(function() vim.cmd("Dotnet debug profile") end)
+            return dap.ABORT
+          end,
+          console = merged_opts.debugger.console,
+        },
+      })
 
-    dap.configurations["cs"] = debugger_conf
+      dap.configurations[lang] = debugger_conf
+    end
 
     dap.adapters[constants.debug_adapter_name] = function(callback, config)
       if not config.port then

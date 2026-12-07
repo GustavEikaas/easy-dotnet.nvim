@@ -86,13 +86,14 @@ function M.new(client)
   return self
 end
 
---- Normalises a file_path hint: expands to absolute, clears it if not a .cs file.
+--- Normalises a file_path hint: expands to absolute, clears it if not a .cs or .fs file.
 ---@param file_path string | nil
 ---@return string | nil
 local function resolve_file_path(file_path)
   if not file_path then return nil end
   file_path = vim.fn.fnamemodify(file_path, ":p")
-  if vim.fn.fnamemodify(file_path, ":e") ~= "cs" then return nil end
+  local ext = vim.fn.fnamemodify(file_path, ":e"):lower()
+  if ext ~= "cs" and ext ~= "fs" then return nil end
   return file_path
 end
 
