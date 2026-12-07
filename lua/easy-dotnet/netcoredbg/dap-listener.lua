@@ -78,13 +78,15 @@ local function query_stack_frame(frame, session, bufnr, cache)
   local orig_line = frame.line
   local file = frame.source.path
   if not file then return end
-  client:initialize(function()
-    client.roslyn:roslyn_scope_variables(file, frame.line, function(variable_locations)
-      for _, value in ipairs(variable_locations) do
-        append_redraw(cache, value, "roslyn", bufnr, value.identifier)
-      end
+  if file:lower():match("%.cs$") then
+    client:initialize(function()
+      client.roslyn:roslyn_scope_variables(file, frame.line, function(variable_locations)
+        for _, value in ipairs(variable_locations) do
+          append_redraw(cache, value, "roslyn", bufnr, value.identifier)
+        end
+      end)
     end)
-  end)
+  end
 
   local frame_id = frame.id
 

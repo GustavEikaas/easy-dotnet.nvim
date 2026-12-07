@@ -7,7 +7,7 @@ To start debugging do the following. Ensure you have configured the code below
 
 Dont start the project before doing this, debugger has to start it for you
 
-1. Open any `.cs` file in the project
+1. Open any `.cs` or `.fs` file in the project
 2. Set a breakpoint with `<leader>b`
 3. Press `<F5>`
 4. Select the project you want to debug (if your breakpoint is in a library you have to select the entry point project)
