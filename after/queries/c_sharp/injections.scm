@@ -15,7 +15,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (string_literal
@@ -45,7 +45,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (verbatim_string_literal) @injection.content)))
@@ -80,7 +80,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (raw_string_literal
@@ -135,7 +135,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (raw_string_literal
@@ -183,7 +183,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (interpolated_string_expression
@@ -237,7 +237,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (string_literal
@@ -269,7 +269,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (verbatim_string_literal) @injection.content)))
@@ -304,7 +304,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (raw_string_literal
@@ -350,7 +350,7 @@
 (
 (comment) @comment
 .
-(local_declaration_statement
+(_
   (variable_declaration
     (variable_declarator
       (interpolated_string_expression
