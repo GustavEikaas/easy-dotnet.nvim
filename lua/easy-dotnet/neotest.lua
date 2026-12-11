@@ -147,11 +147,13 @@ function M.build_spec(args)
   elseif root.type == "dir" then
     local state = require("easy-dotnet.test-runner.state")
     local dir = vim.fn.resolve(root.id)
+    local has_matching_node = false
 
     for _, node in pairs(state.nodes) do
       if node.type and node.type.type == "Project" and node.filePath then
         if vim.fn.resolve(vim.fn.fnamemodify(node.filePath, ":h")) == dir then
           node_id = node.id
+          has_matching_node = true
           break
         end
       end
@@ -160,9 +162,15 @@ function M.build_spec(args)
       -- proper node id that does exist on server side  based on it
       if node.type and node.type.type == "Namespace" and node.displayName == root.name then
         local doesChildBelongToFolder = first_child:data().path:find(root.path, 1, true) ~= nil
-        if doesChildBelongToFolder then node_id = node.id end
+        if doesChildBelongToFolder then
+          node_id = node.id
+          has_matching_node = true
+        end
       end
     end
+
+    -- folder has no matching node on server side, returning nil makes neotest run its children separately
+    if not has_matching_node then return nil end
   end
 
   return {
