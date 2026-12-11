@@ -89,6 +89,8 @@ local function define_highlights()
   -- standard LSP token types, so without this the block renders as if it were active.
   -- `default = true` so colorschemes and user config can override it.
   vim.api.nvim_set_hl(0, "@lsp.type.excludedCode", { link = "Comment", default = true })
+  -- empty group stops the fallback to `@string`, which would paint over `//language=` injections
+  vim.api.nvim_set_hl(0, "@lsp.type.string.cs", { default = true })
 
   local razor_highlights = {
     markupAttributeQuote = "@string",

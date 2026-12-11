@@ -240,12 +240,12 @@
 (_
   (variable_declaration
     (variable_declarator
-      (string_literal
-        (string_literal_content) @injection.content))))
+      (string_literal) @injection.content)))
 
 (#eq? @comment "//language=xml")
+(#offset! @injection.content 0 1 0 -1)
 (#set! injection.language "xml")
-(#set! injection.combined)
+(#set! injection.include-children)
 )
 
 ; var xml = "";
@@ -256,12 +256,12 @@
 .
 (expression_statement
   (assignment_expression
-    (string_literal
-      (string_literal_content) @injection.content)))
+    (string_literal) @injection.content))
 
 (#eq? @comment "//language=xml")
+(#offset! @injection.content 0 1 0 -1)
 (#set! injection.language "xml")
-(#set! injection.combined)
+(#set! injection.include-children)
 )
 
 ; //language=xml
