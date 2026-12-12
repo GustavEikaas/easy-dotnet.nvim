@@ -37,16 +37,17 @@ function M:roslyn_scope_variables(file_path, line, cb, opts)
   })()
 end
 
+---@param opts? { job?: boolean, on_crash?: fun(err: easy-dotnet.RPC.Error) }
 function M:get_workspace_diagnostics(project_path, include_warnings, cb, opts)
   local helper = require("easy-dotnet.rpc.dotnet-client")
   opts = opts or {}
   return helper.create_enumerate_rpc_call({
     client = self._client,
-    job = {
+    job = opts.job ~= false and {
       name = "Getting workspace diagnostics...",
       on_error_text = "Failed to get diagnostics",
       on_success_text = "Diagnostics retrieved",
-    },
+    } or nil,
     method = "roslyn/get-workspace-diagnostics",
     params = {
       targetPath = project_path,
