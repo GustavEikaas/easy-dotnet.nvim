@@ -13,6 +13,10 @@ local default_document_message_handlers = {
   "EasyDotnet.RoslynLanguageServices.CreateType.CreateTypeFromUsageMessageHandler",
 }
 
+local default_workspace_message_handlers = {
+  "EasyDotnet.RoslynLanguageServices.Diagnostics.WorkspaceDiagnosticsMessageHandler",
+}
+
 local function contains(values, value)
   for _, candidate in ipairs(values or {}) do
     if candidate == value then return true end
@@ -26,11 +30,13 @@ local function schedule(cb, ...)
 end
 
 local function format_error(err)
-  if type(err) == "table" then return err.message or vim.inspect(err) end
+  if type(err) == "table" then return err.message or err.Message or vim.inspect(err) end
   return tostring(err)
 end
 
 local function document_handler_available(activation, message_name) return contains(activation and activation.document_message_handlers, message_name) end
+
+local function workspace_handler_available(activation, message_name) return contains(activation and activation.workspace_message_handlers, message_name) end
 
 local function extension_path(info) return info and (info.easyDotnetRoslynLanguageServicesPath or info.EasyDotnetRoslynLanguageServicesPath) end
 
@@ -38,7 +44,7 @@ local function is_already_registered_error(err) return format_error(err):lower()
 
 local function registered_activation()
   return {
-    workspace_message_handlers = {},
+    workspace_message_handlers = default_workspace_message_handlers,
     document_message_handlers = default_document_message_handlers,
   }
 end
@@ -115,7 +121,7 @@ local function activate(client, cb)
       return
     end
 
-    client:request("server/_vs_activateExtension", {
+    local sent = client:request("server/_vs_activateExtension", {
       assemblyFilePath = extension_path(info),
     }, function(err, result)
       if err then
@@ -148,10 +154,12 @@ local function activate(client, cb)
 
       complete_activation(client.id, nil, activation)
     end)
+
+    if not sent then complete_activation(client.id, "Roslyn client is not running") end
   end)
 end
 
-function M.dispatch_document(client, bufnr, message_name, message, cb)
+local function dispatch_message(client, method, params, bufnr, is_available, cb)
   local function dispatch(retried)
     activate(client, function(activation_err, activation)
       if activation_err then
@@ -159,19 +167,12 @@ function M.dispatch_document(client, bufnr, message_name, message, cb)
         return
       end
 
-      if not document_handler_available(activation, message_name) then
-        warn_missing_document_handler_once(client, message_name)
+      if not is_available(activation) then
         cb(nil, nil)
         return
       end
 
-      client:request("textDocument/_vs_dispatchExtensionMessage", {
-        textDocument = {
-          uri = vim.uri_from_bufnr(bufnr),
-        },
-        messageName = message_name,
-        message = vim.json.encode(message),
-      }, function(err, result)
+      local sent = client:request(method, params, function(err, result)
         if err then
           cb(err)
           return
@@ -201,11 +202,49 @@ function M.dispatch_document(client, bufnr, message_name, message, cb)
 
         cb(nil, decoded)
       end, bufnr)
+
+      if not sent then cb("Roslyn client is not running") end
     end)
   end
 
   dispatch(false)
 end
+
+function M.dispatch_document(client, bufnr, message_name, message, cb)
+  local params = {
+    textDocument = {
+      uri = vim.uri_from_bufnr(bufnr),
+    },
+    messageName = message_name,
+    message = vim.json.encode(message),
+  }
+
+  local function is_available(activation)
+    if document_handler_available(activation, message_name) then return true end
+    warn_missing_document_handler_once(client, message_name)
+    return false
+  end
+
+  dispatch_message(client, "textDocument/_vs_dispatchExtensionMessage", params, bufnr, is_available, cb)
+end
+
+---Calls cb(nil, nil) when the loaded extension does not provide the handler
+function M.dispatch_workspace(client, message_name, message, cb)
+  local params = {
+    messageName = message_name,
+    message = vim.json.encode(message),
+  }
+
+  local function is_available(activation) return workspace_handler_available(activation, message_name) end
+
+  dispatch_message(client, "workspace/_vs_dispatchExtensionMessage", params, nil, is_available, cb)
+end
+
+M.format_error = format_error
+
+---@param lsp_opts table
+---@return boolean
+function M.is_enabled(lsp_opts) return lsp_opts.easy_dotnet_extension_enabled == true or lsp_opts.enhanced_rename == true or lsp_opts.create_type_from_usage == true end
 
 function M.verify_document_handler(client, message_name)
   activate(client, function(err, activation)
