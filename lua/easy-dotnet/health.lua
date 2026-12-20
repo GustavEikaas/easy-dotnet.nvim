@@ -286,11 +286,13 @@ local function check_indent_expr()
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_name(buf, "healthcheck_tmp.cs")
 
-  vim.api.nvim_set_current_buf(buf)
-  vim.bo[buf].filetype = "cs"
-  vim.api.nvim_exec_autocmds("FileType", { buffer = buf, data = { match = "cs" } })
+  vim.api.nvim_buf_call(buf, function()
+    vim.bo[buf].filetype = "cs"
+    vim.api.nvim_exec_autocmds("FileType", { buffer = buf, data = { match = "cs" } })
+  end)
 
   local indentexpr = vim.bo[buf].indentexpr
+  pcall(vim.api.nvim_buf_delete, buf, { force = true })
 
   if indentexpr:find("nvim-treesitter", 1, true) then
     vim.health.error(
