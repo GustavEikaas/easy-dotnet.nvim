@@ -331,6 +331,8 @@ M.check = function()
   check_razor_lsp_configured()
   check_projx_lsp_configured()
   check_in_process_lsp_configured()
+
+  vim.health.start("easy-dotnet server")
   check_roslyn_tool()
 
   vim.health.start("easy-dotnet configuration")
