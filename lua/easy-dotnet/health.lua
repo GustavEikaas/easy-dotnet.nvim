@@ -213,7 +213,7 @@ local function print_dotnet_info()
   end
 end
 
-local function check_roslyn_tool()
+local function check_server()
   local command = { "dotnet-easydotnet", "healthcheck", "--format", "json" }
   local debugger = options.get_option("debugger")
   local debugger_bin_path = debugger.bin_path
@@ -331,7 +331,9 @@ M.check = function()
   check_razor_lsp_configured()
   check_projx_lsp_configured()
   check_in_process_lsp_configured()
-  check_roslyn_tool()
+
+  vim.health.start("easy-dotnet server")
+  check_server()
 
   vim.health.start("easy-dotnet configuration")
   local selected_picker = require("easy-dotnet.options").get_option("picker")
