@@ -234,6 +234,19 @@ local function refresh_diag(client)
   end
 end
 
+local diag_refresh_pending = {}
+
+-- Neovim ignores interFileDependencies, so generated-code changes don't re-pull other open buffers
+---@param client vim.lsp.Client
+local function refresh_diag_debounced(client)
+  if diag_refresh_pending[client.id] then return end
+  diag_refresh_pending[client.id] = true
+  vim.defer_fn(function()
+    diag_refresh_pending[client.id] = nil
+    if not client:is_stopped() then refresh_diag(client) end
+  end, 100)
+end
+
 local default_roslyn_settings = {
   ["csharp|code_lens"] = {
     dotnet_enable_tests_code_lens = false,
@@ -680,9 +693,8 @@ function M.enable(opts)
           end, 2000)
         end
 
-        -- This will no longer be needed in 0.13
-        -- in nightly after https://github.com/neovim/neovim/pull/40623
-        refresh_diag(client)
+        -- 0.13+ re-pulls on Roslyn's workspace/diagnostic/refresh (neovim/neovim#40623)
+        if vim.fn.has("nvim-0.13") == 0 then refresh_diag(client) end
       end,
       ["workspace/textDocumentContent/refresh"] = function(_, params, ctx)
         local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
@@ -692,7 +704,7 @@ function M.enable(opts)
           if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == params.uri then refresh_source_generated_buffer(client, buf, params.uri) end
         end
 
-        refresh_diag(client)
+        refresh_diag_debounced(client)
 
         return vim.NIL
       end,
