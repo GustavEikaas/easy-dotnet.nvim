@@ -9,7 +9,7 @@ local function join(a, b)
 end
 
 ---Recursively scan `root` for files whose name matches the Lua pattern `match`.
----`depth` matches plenary semantics: 1 = root only, 2 = one level of subdirs, etc.
+---`depth`: 1 = root only, 2 = one level of subdirs, etc.
 ---@param root string
 ---@param opts { match: string, depth?: integer, skip?: table<string, boolean>, on_done: fun(paths: string[]) }
 function M.find_async(root, opts)

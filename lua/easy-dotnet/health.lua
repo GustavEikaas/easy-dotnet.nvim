@@ -318,7 +318,6 @@ M.check = function()
   check_optional_dep_configured({ "dotnet", "ef" }, "dotnet tool install --global dotnet-ef")
 
   vim.health.start("easy-dotnet lua dependencies")
-  ensure_nvim_dep_installed("plenary", "https://github.com/nvim-lua/plenary.nvim")
   ensure_nvim_dep_installed("dap", { "Some functionality will be disabled", "https://github.com/mfussenegger/nvim-dap" }, false)
 
   check_indent_expr()

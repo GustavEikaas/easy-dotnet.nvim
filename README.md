@@ -129,7 +129,7 @@ Although not *required* by the plugin, it is highly recommended to install one o
 -- lazy.nvim
 {
   "GustavEikaas/easy-dotnet.nvim",
-  dependencies = { "nvim-lua/plenary.nvim", 'folke/snacks.nvim', },
+  dependencies = { 'folke/snacks.nvim', },
   config = function()
     require("easy-dotnet").setup()
   end
@@ -143,7 +143,7 @@ Although not *required* by the plugin, it is highly recommended to install one o
   "GustavEikaas/easy-dotnet.nvim",
   -- 'nvim-telescope/telescope.nvim' or 'ibhagwan/fzf-lua' or 'folke/snacks.nvim'
   -- are highly recommended for a better experience
-  dependencies = { "nvim-lua/plenary.nvim", 'mfussenegger/nvim-dap', 'folke/snacks.nvim', },
+  dependencies = { 'mfussenegger/nvim-dap', 'folke/snacks.nvim', },
   config = function()
     local dotnet = require("easy-dotnet")
     -- Options are not required
