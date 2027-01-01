@@ -60,7 +60,7 @@ M.handler = function(client, method, params)
       logger.info(string.format("easy-dotnet-server %s update available, update using `:Dotnet _server update`", params.updateType))
     elseif method == "roslyn/update-available" then
       local lsp_opts = require("easy-dotnet.options").get_option("lsp")
-      if lsp_opts and lsp_opts.suggest_updates == false then return end
+      if not params.isBelowRecommended and lsp_opts and lsp_opts.suggest_updates == false then return end
       local current = params.currentVersion or "unknown"
       local latest = params.availableVersion or "unknown"
       if params.isBelowRecommended then
