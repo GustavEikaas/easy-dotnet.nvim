@@ -1,5 +1,5 @@
 *easy-dotnet-advanced-patterns.txt*
-                         For Neovim >= 0.11.0    Last change: 2026 December 12
+                          For Neovim >= 0.11.0    Last change: 2027 January 01
 
 ==============================================================================
 Table of Contents            *easy-dotnet-advanced-patterns-table-of-contents*
@@ -56,7 +56,6 @@ Choose the terminal command for the OS and terminal you use:
     return {
       "GustavEikaas/easy-dotnet.nvim",
       dependencies = {
-        "nvim-lua/plenary.nvim",
         "folke/snacks.nvim",
         "mfussenegger/nvim-dap",
       },
