@@ -309,6 +309,7 @@ end
 
 local function track_virtual_document(client_id, uri, bufnr)
   if not M.virtual_documents[client_id] then M.virtual_documents[client_id] = {} end
+  if M.virtual_documents[client_id][uri] == bufnr then return end
   M.virtual_documents[client_id][uri] = bufnr
 
   vim.api.nvim_create_autocmd("BufDelete", {
@@ -318,37 +319,52 @@ local function track_virtual_document(client_id, uri, bufnr)
   })
 end
 
+---@param buf integer
+---@param result lsp.TextDocumentContentResult?
+---@return boolean changed
+local function set_source_generated_lines(buf, result)
+  local text = type(result) == "table" and result.text
+  if type(text) ~= "string" then text = "" end
+  local lines = vim.split(text:gsub("\r\n", "\n"), "\n", { plain = true, trimempty = true })
+  if #lines == 0 then lines = { "" } end
+  if vim.deep_equal(lines, vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then return false end
+
+  vim.bo[buf].modifiable = true
+  vim.bo[buf].readonly = false
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].readonly = true
+  vim.bo[buf].modified = false
+  return true
+end
+
+-- Sync on purpose: go-to-definition jumps into the buffer right after BufReadCmd returns
 ---@param client vim.lsp.Client
 local function populate_source_generated_buffer(client, buf, file)
   if not vim.api.nvim_buf_is_valid(buf) then return end
 
-  ---@type lsp.TextDocumentContentRefreshParams
-  local params = {
-    uri = file,
-  }
-
-  local function handler(err, result)
-    if not vim.api.nvim_buf_is_valid(buf) then return end
-    if not result or type(result) ~= "table" then return end
-    assert(not err, vim.inspect(err))
-    local text = result.text
-    if text == vim.NIL or type(text) ~= "string" then text = "" end
-    text = text:gsub("\r\n", "\n")
-    vim.bo[buf].modifiable = true
-    vim.bo[buf].readonly = false
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n", { plain = true, trimempty = true }))
-    vim.lsp.buf_attach_client(buf, client.id)
-    set_virtual_buffer_props(buf)
-  end
-
-  local response = client:request_sync("workspace/textDocumentContent", params, 2000, buf)
+  local response = client:request_sync("workspace/textDocumentContent", { uri = file }, 2000, buf)
   if not response or response.err then
     local err_msg = response and response.err and response.err.message or "Timeout or No Response"
     logger.warn("Roslyn generation failed: " .. err_msg)
     return
   end
-  handler(response.err, response.result)
+  if not vim.api.nvim_buf_is_valid(buf) then return end
+  set_source_generated_lines(buf, response.result)
+  vim.lsp.buf_attach_client(buf, client.id)
+  set_virtual_buffer_props(buf)
   track_virtual_document(client.id, file, buf)
+end
+
+---@param client vim.lsp.Client
+local function refresh_source_generated_buffer(client, buf, uri)
+  local seq = (vim.b[buf].easy_dotnet_sg_refresh_seq or 0) + 1
+  vim.b[buf].easy_dotnet_sg_refresh_seq = seq
+  client:request("workspace/textDocumentContent", { uri = uri }, function(err, result)
+    if err then return logger.warn("Roslyn generation failed: " .. err.message) end
+    -- Drop responses overtaken by a newer refresh
+    if vim.api.nvim_buf_is_loaded(buf) and vim.b[buf].easy_dotnet_sg_refresh_seq == seq then set_source_generated_lines(buf, result) end
+  end, buf)
 end
 
 local function source_generated_autocmd()
@@ -668,14 +684,12 @@ function M.enable(opts)
         -- in nightly after https://github.com/neovim/neovim/pull/40623
         refresh_diag(client)
       end,
-      ["workspace/textDocumentContent/refresh"] = function(_, _, ctx)
+      ["workspace/textDocumentContent/refresh"] = function(_, params, ctx)
         local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
 
+        -- Roslyn sends one refresh per open generated document
         for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-          if vim.api.nvim_buf_is_loaded(buf) then
-            local ok, uri = pcall(vim.api.nvim_buf_get_name, buf)
-            if ok and uri:match("^roslyn%-source%-generated://") then populate_source_generated_buffer(client, buf, uri) end
-          end
+          if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == params.uri then refresh_source_generated_buffer(client, buf, params.uri) end
         end
 
         refresh_diag(client)
