@@ -37,20 +37,6 @@ local function get_active_picker()
   end
 end
 
-M.search_nuget = function()
-  local active_picker = get_active_picker()
-
-  if active_picker == "fzf" then
-    return require("easy-dotnet.picker._fzf").nuget_search()
-  elseif active_picker == "telescope" then
-    return require("easy-dotnet.picker._telescope").nuget_search()
-  elseif active_picker == "snacks" then
-    return require("easy-dotnet.picker._snacks").nuget_search()
-  else
-    return require("easy-dotnet.picker._base").nuget_search()
-  end
-end
-
 M.migration_picker = function(opts, migration)
   local active_picker = get_active_picker()
 

@@ -5,43 +5,6 @@ local action_state = require("telescope.actions.state")
 local previewers = require("telescope.previewers")
 local conf = require("telescope.config").values
 
-M.nuget_search = function()
-  local co = coroutine.running()
-  local val
-  local opts = {}
-  require("telescope.pickers")
-    .new(opts, {
-      prompt_title = "Nuget search",
-      finder = finders.new_async_job({
-        command_generator = function(prompt) return { "dotnet", "package", "search", prompt or "", "--format", "json" } end,
-        entry_maker = function(line)
-          --HACK: ohgod.jpeg
-          if line:find('"id":') == nil then return { valid = false } end
-          local value = line:gsub('"id": "%s*([^"]+)%s*"', "%1"):match("^%s*(.-)%s*$"):gsub(",", "")
-          return {
-            value = value,
-            ordinal = value,
-            display = value,
-          }
-        end,
-        cwd = vim.fn.getcwd(),
-      }),
-      sorter = conf.generic_sorter(opts),
-      attach_mappings = function()
-        actions.select_default:replace(function(prompt_bufnr)
-          local selection = action_state.get_selected_entry(prompt_bufnr)
-          actions.close(prompt_bufnr)
-          val = selection.value
-          coroutine.resume(co)
-        end)
-        return true
-      end,
-    })
-    :find()
-  coroutine.yield()
-  return val
-end
-
 M.migration_picker = function(opts, migration)
   local picker = require("telescope.pickers").new(opts, {
     prompt_title = "Migrations",
@@ -254,28 +217,35 @@ M.server_live = function(params, response)
     return result
   end
 
-  local rpc_request_async = require("plenary.async").wrap(function(method, rpc_params, cb)
-    rpc.request(method, rpc_params, function(res) pcall(cb, res) end)
-  end, 3)
-
   local function make_live_finder()
+    local pending
+    local function cancel_pending()
+      if pending then rpc.cancel(pending) end
+    end
     local callable = function(_, prompt, process_result, process_complete)
-      local res = rpc_request_async("picker/query", { guid = params.guid, query = prompt or "" })
-      local choices = res and res.result or {}
+      cancel_pending()
+      local id
+      id = rpc.request("picker/query", { guid = params.guid, query = prompt or "" }, function(res)
+        -- a reply already queued when cancel ran still arrives, and telescope does not drop it
+        if id ~= pending then return end
+        pending = nil
+        local choices = res and res.result or {}
 
-      for _, choice in ipairs(choices) do
-        local entry = {
-          display = choice.display,
-          value = { id = choice.id, display = choice.display },
-          ordinal = choice.display,
-        }
-        if process_result(entry) then break end
-      end
+        for _, choice in ipairs(choices) do
+          local entry = {
+            display = choice.display,
+            value = { id = choice.id, display = choice.display },
+            ordinal = choice.display,
+          }
+          if process_result(entry) then break end
+        end
 
-      process_complete()
+        process_complete()
+      end)
+      pending = id
     end
 
-    return setmetatable({ close = function() end }, { __call = callable })
+    return setmetatable({ close = cancel_pending }, { __call = callable })
   end
 
   local current_preview_id = nil
